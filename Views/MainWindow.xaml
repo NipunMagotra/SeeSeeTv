@@ -1,0 +1,549 @@
+<Window x:Class="CPPlusViewer.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:CPPlusViewer.Views"
+        xmlns:vm="clr-namespace:CPPlusViewer.ViewModels"
+        mc:Ignorable="d"
+        Title="CP PLUS CCTV Camera Viewer" 
+        Height="768" Width="1024"
+        Background="{StaticResource BgDarkBrush}"
+        WindowStartupLocation="CenterScreen"
+        Icon="/app_logo.png">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <!-- Collapsible Left Sidebar (280px wide) -->
+            <ColumnDefinition Width="280">
+                <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
+                                <Setter Property="Width" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ColumnDefinition.Style>
+            </ColumnDefinition>
+            <!-- Main Content Area -->
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= SIDEBAR PANEL ================= -->
+        <Border Grid.Column="0" 
+                Background="{StaticResource BgCardBrush}" 
+                BorderBrush="{StaticResource BorderBrush}" 
+                BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <!-- Brand Header -->
+                    <RowDefinition Height="65" />
+                    <!-- Dynamic Body (List or Config Edit) -->
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Brand Header -->
+                <Border Grid.Row="0" Background="{StaticResource BgHeaderBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <Grid Margin="15,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!-- Logo (Red Security Camera shape) -->
+                        <Path Data="M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4Z" 
+                              Fill="{StaticResource AccentBrush}" 
+                              Width="24" Height="24" 
+                              VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                            <TextBlock Text="CP PLUS" Foreground="{StaticResource AccentBrush}" FontSize="16" FontWeight="Black"/>
+                            <TextBlock Text="CCTV Viewer" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" FontWeight="Bold" Margin="0,-2,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Camera List Panel (Visible when NOT editing config) -->
+                <Grid Grid.Row="1" Margin="12,15">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEditingConfig}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /> <!-- Layout Selector Label -->
+                        <RowDefinition Height="Auto" /> <!-- Layout Selector Buttons -->
+                        <RowDefinition Height="Auto" /> <!-- Camera Header -->
+                        <RowDefinition Height="*" />     <!-- Camera List -->
+                        <RowDefinition Height="Auto" /> <!-- Config Button -->
+                    </Grid.RowDefinitions>
+
+                    <!-- Layout Mode Selector -->
+                    <TextBlock Grid.Row="0" Text="GRID LAYOUT" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" Margin="0,0,0,8"/>
+                    <Grid Grid.Row="1" Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Layout 1x1 -->
+                        <Button Grid.Column="0" Command="{Binding SetLayoutCommand}" CommandParameter="1" Margin="0,0,4,0" ToolTip="1 Camera View">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LayoutMode}" Value="1">
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                            <Setter Property="Background" Value="#2A1B1C"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <Border Width="12" Height="12" BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="1" Background="Transparent"/>
+                        </Button>
+
+                        <!-- Layout 2x2 (4) -->
+                        <Button Grid.Column="1" Command="{Binding SetLayoutCommand}" CommandParameter="4" Margin="2,0" ToolTip="4 Camera Views">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LayoutMode}" Value="4">
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                            <Setter Property="Background" Value="#2A1B1C"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <UniformGrid Rows="2" Columns="2" Width="12" Height="12">
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                            </UniformGrid>
+                        </Button>
+
+                        <!-- Layout 6 Views (2x3 Grid) -->
+                        <Button Grid.Column="2" Command="{Binding SetLayoutCommand}" CommandParameter="6" Margin="2,0" ToolTip="6 Camera Views (2x3 Grid)">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LayoutMode}" Value="6">
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                            <Setter Property="Background" Value="#2A1B1C"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <UniformGrid Rows="2" Columns="3" Width="14" Height="10">
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.5" Margin="0.5"/>
+                            </UniformGrid>
+                        </Button>
+
+                        <!-- Layout 4x4 (16) -->
+                        <Button Grid.Column="3" Command="{Binding SetLayoutCommand}" CommandParameter="16" Margin="4,0,0,0" ToolTip="16 Camera Views">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LayoutMode}" Value="16">
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                            <Setter Property="Background" Value="#2A1B1C"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <UniformGrid Rows="4" Columns="4" Width="12" Height="12">
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                                <Border BorderBrush="{StaticResource TextPrimaryBrush}" BorderThickness="0.3" Margin="0.3"/>
+                            </UniformGrid>
+                        </Button>
+                    </Grid>
+
+                    <!-- Camera Header -->
+                    <TextBlock Grid.Row="2" Text="CAMERA FEEDS" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" Margin="0,0,0,8"/>
+                    
+                    <!-- Camera list (Double-click to edit) -->
+                    <ListBox Grid.Row="3" 
+                             ItemsSource="{Binding Cameras}" 
+                             SelectedItem="{Binding SelectedCamera, Mode=TwoWay}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Margin="0,0,0,10"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="OnCameraListMouseDoubleClick">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Setter Property="Padding" Value="10,8"/>
+                                <Setter Property="Margin" Value="0,2"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="border" 
+                                                    Background="{TemplateBinding Background}" 
+                                                    CornerRadius="4" 
+                                                    SnapsToDevicePixels="True">
+                                                <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="true">
+                                                    <Setter TargetName="border" Property="Background" Value="#1A1A22"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="true">
+                                                    <Setter TargetName="border" Property="Background" Value="#292934"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Channel LED Indicator -->
+                                    <Ellipse Grid.Column="0" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource StatusOfflineBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource StatusPlayingBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsConnecting}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource StatusConnectingBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource StatusErrorBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+
+                                    <!-- Slot Pill -->
+                                    <Border Grid.Column="1" Background="#121214" CornerRadius="3" Padding="4,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SlotIndex, StringFormat={}{0:D2}}" 
+                                                   Foreground="{StaticResource TextSecondaryBrush}" 
+                                                   FontSize="9" 
+                                                   FontWeight="Bold"/>
+                                    </Border>
+
+                                    <!-- Camera Name -->
+                                    <TextBlock Grid.Column="2" 
+                                               Text="{Binding Config.Name}" 
+                                               Foreground="{StaticResource TextPrimaryBrush}" 
+                                               FontSize="12" 
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+
+                                    <!-- Recording Status Dot (Pulsing in list too!) -->
+                                    <Ellipse Grid.Column="3" Width="6" Height="6" Fill="#FF1744" VerticalAlignment="Center" Margin="5,0,0,0"
+                                             Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}">
+                                        <Ellipse.Triggers>
+                                            <EventTrigger RoutedEvent="Loaded">
+                                                <BeginStoryboard>
+                                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1.0" To="0.2" Duration="0:0:0.5" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </EventTrigger>
+                                        </Ellipse.Triggers>
+                                    </Ellipse>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Configure selected camera button -->
+                    <Button Grid.Row="4" 
+                            Style="{StaticResource AccentButton}" 
+                            Content="Configure Selected" 
+                            Command="{Binding SelectCameraCommand}"
+                            CommandParameter="{Binding SelectedCamera}"
+                            HorizontalAlignment="Stretch"
+                            Height="32"/>
+                </Grid>
+
+                <!-- Edit Configuration Panel (Visible when editing config) -->
+                <Grid Grid.Row="1" Margin="12,15">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEditingConfig}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /> <!-- Edit Header -->
+                        <RowDefinition Height="*" />     <!-- Form Fields Scroll -->
+                        <RowDefinition Height="Auto" /> <!-- Action Buttons -->
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,15">
+                        <TextBlock Text="CAMERA CONFIGURATION" Foreground="{StaticResource AccentBrush}" FontSize="10" FontWeight="Bold" />
+                        <TextBlock Text="{Binding SelectedCamera.DisplayName}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                    </StackPanel>
+
+                    <!-- Scrollable Form Fields -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,0,15">
+                        <StackPanel Margin="0,0,5,0">
+                            <!-- Name -->
+                            <TextBlock Text="Display Name" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12"/>
+
+                            <!-- Is Custom URL Checkbox -->
+                            <CheckBox Content="Use Custom RTSP URL" IsChecked="{Binding EditIsCustomUrl, Mode=TwoWay}" Margin="0,0,0,12"/>
+
+                            <!-- Standard Connection Form -->
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding EditIsCustomUrl}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <!-- IP Address -->
+                                <TextBlock Text="IP Address / Hostname" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding EditIP, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" ToolTip="e.g. 192.168.1.108"/>
+
+                                <!-- Port & Channel -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="RTSP Port" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding EditPort, UpdateSourceTrigger=PropertyChanged}" ToolTip="Default CP Plus is 554"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock Text="Channel No." Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding EditChannel, UpdateSourceTrigger=PropertyChanged}" ToolTip="DVR Channel Number (e.g. 1 to 16)"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Username & Password -->
+                                <TextBlock Text="Username" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding EditUsername, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12"/>
+
+                                <TextBlock Text="Password" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding EditPassword, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12"/>
+
+                                <!-- Subtype (Stream Quality) -->
+                                <TextBlock Text="Stream Quality" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                                <ComboBox SelectedIndex="{Binding EditSubtype}" Margin="0,0,0,12">
+                                    <ComboBoxItem Content="Main Stream (High Quality)" />
+                                    <ComboBoxItem Content="Extra Stream (Sub / Low Quality)" />
+                                </ComboBox>
+                            </StackPanel>
+
+                            <!-- Custom URL Form -->
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding EditIsCustomUrl}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <!-- Custom RTSP URL -->
+                                <TextBlock Text="Custom RTSP URL" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding EditCustomUrl, UpdateSourceTrigger=PropertyChanged}" 
+                                         Height="80" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                         ToolTip="rtsp://[username]:[password]@[ip]:[port]/[path]"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Save & Cancel Buttons -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" 
+                                Style="{StaticResource AccentButton}" 
+                                Content="Save" 
+                                Command="{Binding SaveConfigCommand}"
+                                Margin="0,0,5,0"
+                                Height="32"/>
+                        <Button Grid.Column="1" 
+                                Style="{StaticResource ModernButton}" 
+                                Content="Cancel" 
+                                Command="{Binding CancelConfigCommand}"
+                                Margin="5,0,0,0"
+                                Height="32"/>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- ================= MAIN VIDEO VIEWER DISPLAY ================= -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <!-- Top Control/Action Bar -->
+                <RowDefinition Height="50" />
+                <!-- Video Grid Area -->
+                <RowDefinition Height="*" />
+                <!-- Bottom Information Status Bar -->
+                <RowDefinition Height="30" />
+            </Grid.RowDefinitions>
+
+            <!-- Top Action Bar -->
+            <Border Grid.Row="0" Background="{StaticResource BgHeaderBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="15,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Hamburger Menu + Connect / Disconnect Buttons -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Hamburger Menu Toggle -->
+                        <Button Style="{StaticResource ModernButton}" 
+                                Command="{Binding ToggleSidebarCommand}" 
+                                Height="32" Width="36" Padding="0" Margin="0,0,10,0"
+                                ToolTip="Toggle Sidebar">
+                            <Path Data="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" 
+                                  Fill="{StaticResource TextPrimaryBrush}" 
+                                  Width="14" Height="14" Stretch="Fill"/>
+                        </Button>
+
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0" Height="18" Margin="0,0,10,0"/>
+
+                        <!-- Connect Visible -->
+                        <Button Style="{StaticResource ModernButton}" 
+                                Command="{Binding ConnectAllCommand}" 
+                                Height="32" Padding="12,0" Margin="0,0,8,0"
+                                ToolTip="Connect all visible camera streams">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M8,5.14V19.14L19,12.14L8,5.14Z" Fill="{StaticResource StatusPlayingBrush}" Width="10" Height="10" Stretch="Fill" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Connect Visible" FontSize="11" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Disconnect All -->
+                        <Button Style="{StaticResource ModernButton}" 
+                                Command="{Binding DisconnectAllCommand}" 
+                                Height="32" Padding="12,0"
+                                ToolTip="Disconnect all cameras">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M6,19H10V5H6V19M14,5V19H18V5H14Z" Fill="{StaticResource StatusErrorBrush}" Width="10" Height="10" Stretch="Fill" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Disconnect All" FontSize="11" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Right: Window Fullscreen Action and Clock -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Fullscreen Application Toggle -->
+                        <Button Style="{StaticResource ModernButton}" 
+                                Command="{Binding ToggleAppFullscreenCommand}" 
+                                Height="32" Width="36" Padding="0" Margin="0,0,10,0"
+                                ToolTip="Toggle Application Fullscreen">
+                            <Grid>
+                                <!-- Enter Fullscreen Vector -->
+                                <Path Data="M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M7,14H5V19H10V17H7V14Z" 
+                                      Fill="{StaticResource TextSecondaryBrush}" Width="14" Height="14" Stretch="Fill"
+                                      Visibility="{Binding IsAppFullscreen, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
+                                <!-- Exit Fullscreen Vector -->
+                                <Path Data="M5,16H8V19H10V14H5V16M14,14V19H16V16H19V14H14M16,5V8H19V10H14V5H16M10,5V10H5V8H8V5H10Z" 
+                                      Fill="{StaticResource AccentBrush}" Width="14" Height="14" Stretch="Fill"
+                                      Visibility="{Binding IsAppFullscreen, Converter={StaticResource BoolToVis}}"/>
+                            </Grid>
+                        </Button>
+
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0" Height="18" Margin="0,0,12,0"/>
+
+                        <!-- Current Time clock (binds to window code-behind updating timer) -->
+                        <TextBlock x:Name="ClockText" 
+                                   Text="23:30:00" 
+                                   Foreground="{StaticResource TextPrimaryBrush}" 
+                                   FontSize="13" 
+                                   FontWeight="Bold" 
+                                   VerticalAlignment="Center"
+                                   Width="65"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Video Grid Area (Populated in MainWindow.xaml.cs code-behind) -->
+            <Grid Grid.Row="1" x:Name="VideoGrid" Background="#0C0C0E" Margin="6">
+                <!-- RowDefinitions & ColumnDefinitions will be generated programmatically based on layout mode -->
+            </Grid>
+
+            <!-- Bottom Status Bar -->
+            <Border Grid.Row="2" Background="{StaticResource BgHeaderBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+                <Grid Margin="12,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    
+                    <TextBlock Text="{Binding GlobalStatus}" 
+                               Foreground="{StaticResource TextSecondaryBrush}" 
+                               FontSize="11" 
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Layout Mode: " Foreground="{StaticResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding LayoutMode, StringFormat={}{0} Camera View(s)}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,15,0"/>
+                        
+                        <TextBlock Text="Target: .NET 10" Foreground="{StaticResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
