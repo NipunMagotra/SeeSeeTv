@@ -18,7 +18,18 @@ namespace CPPlusViewer.Views
         {
             InitializeComponent();
             DataContextChanged += OnDataContextChanged;
+            VideoView.Loaded += OnVideoViewLoaded;
             this.Unloaded += OnCameraViewUnloaded;
+        }
+
+        private void OnVideoViewLoaded(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is CameraViewModel vm)
+            {
+                VideoView.MediaPlayer = vm.MediaPlayer;
+                vm.PropertyChanged -= OnViewModelPropertyChanged;
+                vm.PropertyChanged += OnViewModelPropertyChanged;
+            }
         }
 
         private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -33,7 +44,10 @@ namespace CPPlusViewer.Views
             // Attach new media player and event handler
             if (e.NewValue is CameraViewModel newVm)
             {
-                VideoView.MediaPlayer = newVm.MediaPlayer;
+                if (VideoView.IsLoaded)
+                {
+                    VideoView.MediaPlayer = newVm.MediaPlayer;
+                }
                 newVm.PropertyChanged += OnViewModelPropertyChanged;
             }
 
@@ -325,23 +339,8 @@ namespace CPPlusViewer.Views
 
         private void UpdateAspectRatio()
         {
-            if (DataContext is CameraViewModel vm && vm.MediaPlayer != null)
-            {
-                double w = VideoView.ActualWidth;
-                double h = VideoView.ActualHeight;
-                if (w > 0 && h > 0)
-                {
-                    try
-                    {
-                        // Setting AspectRatio dynamically to match dimensions forces the video to stretch and fill the viewport
-                        vm.MediaPlayer.AspectRatio = $"{(int)Math.Round(w)}:{(int)Math.Round(h)}";
-                    }
-                    catch
-                    {
-                        // Ignore native VLC exceptions
-                    }
-                }
-            }
+            // Dynamic aspect ratio changes are disabled to prevent the WPF airspace video surface from freezing.
+            // By default, LibVLC will render the stream preserving its native aspect ratio.
         }
     }
 }

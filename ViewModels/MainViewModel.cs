@@ -11,9 +11,17 @@ using CPPlusViewer.Helpers;
 
 namespace CPPlusViewer.ViewModels
 {
+    public class SurveillanceEvent
+    {
+        public DateTime Timestamp { get; set; } = DateTime.Now;
+        public string CameraName { get; set; } = "";
+        public string Message { get; set; } = "";
+        public string Level { get; set; } = "Info"; // Info, Success, Warning, Error
+        public string TimeString => Timestamp.ToString("HH:mm:ss");
+    }
+
     public class MainViewModel : ViewModelBase, IDisposable
     {
-        private readonly LibVLC _libVLC;
         private readonly ConfigService _configService;
         
         private ObservableCollection<CameraViewModel> _cameras = new();
@@ -39,19 +47,14 @@ namespace CPPlusViewer.ViewModels
         private bool _isSidebarVisible = true;
         private string _globalStatus = "Ready";
 
+        // VMS UI redesign fields
+        private string _searchText = "";
+        private string _filterStatus = "All";
+        private bool _isEventPanelVisible = true;
+        private ObservableCollection<SurveillanceEvent> _events = new();
+
         public MainViewModel()
         {
-            // Initialize LibVLC with arguments optimized for multi-stream RTSP
-            _libVLC = new LibVLC(
-                enableDebugLogs: false,  // Disable verbose logging to free CPU
-                "--rtsp-tcp",
-                "--network-caching=300",
-                "--live-caching=300",
-                "--clock-jitter=0",
-                "--avcodec-hw=d3d11va",  // Force D3D11 hardware-accelerated decoding
-                "--no-video-title-show",
-                "--no-snapshot-preview"
-            );
             _configService = new ConfigService();
 
             InitializeCameras();
@@ -67,6 +70,12 @@ namespace CPPlusViewer.ViewModels
             SetLayoutCommand = new RelayCommand<string>(SetLayout);
             ToggleAppFullscreenCommand = new RelayCommand(ToggleAppFullscreen);
             ToggleSidebarCommand = new RelayCommand(ToggleSidebar);
+            ToggleEventPanelCommand = new RelayCommand(ToggleEventPanel);
+            SetFilterStatusCommand = new RelayCommand<string>(status => { if (status != null) FilterStatus = status; });
+
+            // Setup CollectionView filtering
+            var view = System.Windows.Data.CollectionViewSource.GetDefaultView(_cameras);
+            view.Filter = FilterCameraItem;
         }
 
         private void InitializeCameras()
@@ -91,8 +100,9 @@ namespace CPPlusViewer.ViewModels
                     };
                 }
 
-                var camVm = new CameraViewModel(i, _libVLC, config);
+                var camVm = new CameraViewModel(i, config);
                 camVm.MaximizeRequested += OnCameraMaximizeRequested;
+                camVm.PropertyChanged += OnCameraPropertyChanged;
                 _cameras.Add(camVm);
             }
 
@@ -228,6 +238,46 @@ namespace CPPlusViewer.ViewModels
             set => SetProperty(ref _globalStatus, value);
         }
 
+        // VMS Redesign properties
+        public string SearchText
+        {
+            get => _searchText;
+            set
+            {
+                if (SetProperty(ref _searchText, value))
+                {
+                    RefreshCameraFilter();
+                }
+            }
+        }
+
+        public string FilterStatus
+        {
+            get => _filterStatus;
+            set
+            {
+                if (SetProperty(ref _filterStatus, value))
+                {
+                    RefreshCameraFilter();
+                }
+            }
+        }
+
+        public bool IsEventPanelVisible
+        {
+            get => _isEventPanelVisible;
+            set => SetProperty(ref _isEventPanelVisible, value);
+        }
+
+        public ObservableCollection<SurveillanceEvent> Events => _events;
+
+        public int TotalCameraCount => _cameras.Count;
+        public int ConnectedCount => _cameras.Count(c => c.IsPlaying);
+        public int ConnectingCount => _cameras.Count(c => c.IsConnecting);
+        public int OfflineCount => _cameras.Count(c => !c.IsPlaying && !c.IsConnecting);
+        public int RecordingCount => _cameras.Count(c => c.IsRecording);
+        public int AlertCount => _cameras.Count(c => c.HasError);
+
         public event EventHandler? LayoutChanged;
 
         // Commands
@@ -239,6 +289,8 @@ namespace CPPlusViewer.ViewModels
         public ICommand SetLayoutCommand { get; }
         public ICommand ToggleAppFullscreenCommand { get; }
         public ICommand ToggleSidebarCommand { get; }
+        public ICommand ToggleEventPanelCommand { get; }
+        public ICommand SetFilterStatusCommand { get; }
 
         private void SelectCamera(CameraViewModel? camera)
         {
@@ -363,6 +415,11 @@ namespace CPPlusViewer.ViewModels
             IsSidebarVisible = !IsSidebarVisible;
         }
 
+        private void ToggleEventPanel()
+        {
+            IsEventPanelVisible = !IsEventPanelVisible;
+        }
+
         private void OnCameraMaximizeRequested(object? sender, EventArgs e)
         {
             if (sender is CameraViewModel camera)
@@ -425,14 +482,127 @@ namespace CPPlusViewer.ViewModels
             }
         }
 
+        private void OnCameraPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (sender is CameraViewModel cam)
+            {
+                if (e.PropertyName == nameof(CameraViewModel.IsPlaying) || 
+                    e.PropertyName == nameof(CameraViewModel.IsConnecting) ||
+                    e.PropertyName == nameof(CameraViewModel.IsRecording) ||
+                    e.PropertyName == nameof(CameraViewModel.HasError))
+                {
+                    OnPropertyChanged(nameof(ConnectedCount));
+                    OnPropertyChanged(nameof(ConnectingCount));
+                    OnPropertyChanged(nameof(OfflineCount));
+                    OnPropertyChanged(nameof(RecordingCount));
+                    OnPropertyChanged(nameof(AlertCount));
+
+                    // Log reactive VMS events
+                    if (e.PropertyName == nameof(CameraViewModel.IsPlaying))
+                    {
+                        if (cam.IsPlaying)
+                        {
+                            LogEvent(cam.Config.Name, "Feed active / streaming started", "Success");
+                        }
+                        else
+                        {
+                            LogEvent(cam.Config.Name, "Feed stopped", "Info");
+                        }
+                    }
+                    else if (e.PropertyName == nameof(CameraViewModel.HasError) && cam.HasError)
+                    {
+                        LogEvent(cam.Config.Name, $"Connection error: {cam.StatusMessage}", "Error");
+                    }
+                    else if (e.PropertyName == nameof(CameraViewModel.IsRecording))
+                    {
+                        if (cam.IsRecording)
+                        {
+                            LogEvent(cam.Config.Name, "Manual recording initiated", "Warning");
+                        }
+                        else
+                        {
+                            LogEvent(cam.Config.Name, "Manual recording terminated", "Info");
+                        }
+                    }
+                }
+            }
+        }
+
+        private void LogEvent(string cameraName, string message, string level)
+        {
+            ExecuteOnUI(() =>
+            {
+                _events.Insert(0, new SurveillanceEvent
+                {
+                    CameraName = cameraName,
+                    Message = message,
+                    Level = level
+                });
+
+                while (_events.Count > 100)
+                {
+                    _events.RemoveAt(_events.Count - 1);
+                }
+            });
+        }
+
+        private bool FilterCameraItem(object o)
+        {
+            if (o is CameraViewModel cam)
+            {
+                bool matchesSearch = string.IsNullOrWhiteSpace(SearchText) ||
+                                     cam.Config.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
+                                     cam.DisplayName.Contains(SearchText, StringComparison.OrdinalIgnoreCase);
+
+                bool matchesStatus = FilterStatus switch
+                {
+                    "Active" => cam.IsPlaying,
+                    "Offline" => !cam.IsPlaying && !cam.IsConnecting,
+                    "Alerts" => cam.HasError,
+                    _ => true
+                };
+
+                return matchesSearch && matchesStatus;
+            }
+            return false;
+        }
+
+        private void RefreshCameraFilter()
+        {
+            ExecuteOnUI(() =>
+            {
+                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(_cameras);
+                view?.Refresh();
+            });
+        }
+
+        private void ExecuteOnUI(Action action)
+        {
+            if (Application.Current != null && Application.Current.Dispatcher != null)
+            {
+                if (Application.Current.Dispatcher.CheckAccess())
+                {
+                    action();
+                }
+                else
+                {
+                    Application.Current.Dispatcher.BeginInvoke(action);
+                }
+            }
+            else
+            {
+                action();
+            }
+        }
+
         public void Dispose()
         {
             foreach (var camera in _cameras)
             {
                 camera.MaximizeRequested -= OnCameraMaximizeRequested;
+                camera.PropertyChanged -= OnCameraPropertyChanged;
                 camera.Dispose();
             }
-            _libVLC.Dispose();
         }
     }
 }

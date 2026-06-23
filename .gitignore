@@ -1,0 +1,15 @@
+# Build folders
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio / VS Code temp files
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# OS generated files
+.DS_Store
+Thumbs.db

@@ -18,12 +18,12 @@
             MouseDown="OnGridMouseDown">
         <Grid>
             <Grid.RowDefinitions>
-                <!-- Row 0: Solid Header -->
-                <RowDefinition Height="26" />
+                <!-- Row 0: Solid Compact Header -->
+                <RowDefinition Height="22" />
                 <!-- Row 1: Plain Video Feed -->
                 <RowDefinition Height="*" />
-                <!-- Row 2: Solid Footer Toolbar -->
-                <RowDefinition Height="30" />
+                <!-- Row 2: Solid Compact Footer Toolbar -->
+                <RowDefinition Height="26" />
             </Grid.RowDefinitions>
 
             <!-- ================= HEADER BAR ================= -->
@@ -81,14 +81,11 @@
 
             <!-- ================= VIDEO CELL ================= -->
             <Grid Grid.Row="1" Background="Black">
-                <wpf:VideoView x:Name="VideoView" Background="Black">
-                    <!-- Transparent overlay to capture mouse events for Zoom, Pan, and Maximization -->
-                    <Grid Background="#01000000"
-                          MouseWheel="OnVideoMouseWheel"
-                          MouseDown="OnVideoMouseDown"
-                          MouseMove="OnVideoMouseMove"
-                          MouseUp="OnVideoMouseUp" />
-                </wpf:VideoView>
+                <wpf:VideoView x:Name="VideoView" Background="Black"
+                               MouseWheel="OnVideoMouseWheel"
+                               MouseDown="OnVideoMouseDown"
+                               MouseMove="OnVideoMouseMove"
+                               MouseUp="OnVideoMouseUp" />
 
                 <!-- State Overlays (Only visible when NOT streaming to avoid airspace lags) -->
                 
@@ -150,6 +147,19 @@
             <!-- ================= FOOTER TOOLBAR ================= -->
             <Border Grid.Row="2" Background="{StaticResource BgHeaderBrush}" BorderThickness="0,1,0,0" BorderBrush="{StaticResource BorderBrush}">
                 <Grid Margin="4,0">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Opacity" Value="0" />
+                            <Setter Property="IsHitTestVisible" Value="False" />
+                            <Style.Triggers>
+                                <!-- Hover reveals controls smoothly -->
+                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                    <Setter Property="Opacity" Value="1" />
+                                    <Setter Property="IsHitTestVisible" Value="True" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />

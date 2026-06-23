@@ -16,11 +16,27 @@ namespace CPPlusViewer.Services
                 ? Environment.SpecialFolder.ApplicationData 
                 : Environment.SpecialFolder.LocalApplicationData);
             
-            string appDir = Path.Combine(appDataPath, "CPPlusViewer");
+            string appDir = Path.Combine(appDataPath, "SeeSeeTv");
+            string oldAppDir = Path.Combine(appDataPath, "CPPlusViewer");
             
             if (!Directory.Exists(appDir))
             {
                 Directory.CreateDirectory(appDir);
+
+                // Migrate configuration if it exists in the old folder
+                string oldFilePath = Path.Combine(oldAppDir, "cameras.json");
+                string newFilePath = Path.Combine(appDir, "cameras.json");
+                if (File.Exists(oldFilePath))
+                {
+                    try
+                    {
+                        File.Copy(oldFilePath, newFilePath, true);
+                    }
+                    catch
+                    {
+                        // Ignore migration copy errors
+                    }
+                }
             }
 
             _filePath = Path.Combine(appDir, "cameras.json");

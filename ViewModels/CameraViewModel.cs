@@ -25,11 +25,25 @@ namespace CPPlusViewer.ViewModels
         private int _volume = 0;
         private bool _isConnectingOrPlaying = false;
 
-        public CameraViewModel(int slotIndex, LibVLC libVLC, CameraConfig config)
+        public CameraViewModel(int slotIndex, CameraConfig config)
         {
             _slotIndex = slotIndex;
-            _libVLC = libVLC;
             _config = config;
+
+            // Dedicated LibVLC engine instance per player to isolate decoding resources and prevent rendering collisions
+            _libVLC = new LibVLC(
+                enableDebugLogs: false,
+                "--rtsp-tcp",
+                "--network-caching=1000",
+                "--live-caching=1000",
+                "--clock-jitter=0",
+                "--avcodec-hw=any",
+                "--avcodec-threads=2",
+                "--avcodec-skip-frame=1",
+                "--avcodec-hurry-up",
+                "--no-video-title-show",
+                "--no-snapshot-preview"
+            );
 
             InitializePlayer();
 
@@ -60,8 +74,16 @@ namespace CPPlusViewer.ViewModels
             {
                 if (_isConnectingOrPlaying)
                 {
-                    IsConnecting = true;
-                    StatusMessage = $"Buffering {Math.Round(e.Cache)}%";
+                    if (e.Cache >= 100)
+                    {
+                        IsConnecting = false;
+                        StatusMessage = "Playing";
+                    }
+                    else
+                    {
+                        IsConnecting = true;
+                        StatusMessage = $"Buffering {Math.Round(e.Cache)}%";
+                    }
                 }
             });
 
@@ -204,8 +226,8 @@ namespace CPPlusViewer.ViewModels
             using var media = new Media(_libVLC, rtspUrl, FromType.FromLocation);
             
             // Add options for stable streaming with low latency
-            media.AddOption(":network-caching=300");
-            media.AddOption(":live-caching=300");
+            media.AddOption(":network-caching=1000");
+            media.AddOption(":live-caching=1000");
             media.AddOption(":rtsp-tcp");
             media.AddOption(":clock-jitter=0");
             media.AddOption(":clock-synchro=0");
@@ -266,7 +288,7 @@ namespace CPPlusViewer.ViewModels
 
             try
             {
-                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "CPPlusViewer");
+                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "SeeSeeTv");
                 if (!Directory.Exists(folder))
                 {
                     Directory.CreateDirectory(folder);
@@ -308,7 +330,7 @@ namespace CPPlusViewer.ViewModels
         {
             try
             {
-                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "CPPlusViewer");
+                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "SeeSeeTv");
                 if (!Directory.Exists(folder))
                 {
                     Directory.CreateDirectory(folder);
@@ -386,6 +408,7 @@ namespace CPPlusViewer.ViewModels
                 _mediaPlayer.Dispose();
                 _mediaPlayer = null;
             }
+            _libVLC.Dispose();
         }
     }
 }
